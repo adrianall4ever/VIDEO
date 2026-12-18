@@ -14,6 +14,9 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <!-- 載入 SheetJS (Excel 上傳/下載支援) -->
   <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <!-- 載入穩定相容的 Firebase Compat SDK (修復 module 與舊版呼叫衝突的 Bug，支援 GitHub Pages 多設備即時同步) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -161,7 +164,7 @@
           </div>
 
           <!-- 主題分類過濾 -->
-          <div class="w-full lg:w-44">
+          <div class="w-full lg:w-48">
             <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">主題分類</label>
             <select id="filter-category" onchange="renderCatalog()" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
               <option value="ALL">全部主題分類</option>
@@ -179,19 +182,17 @@
             </select>
           </div>
 
-          <!-- 完成狀態 / 收藏 / 稍後看過濾 -->
-          <div class="w-full lg:w-44">
-            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">狀態 / 收藏</label>
+          <!-- 完成狀態過濾 -->
+          <div class="w-full lg:w-40">
+            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">完成狀態</label>
             <select id="filter-status" onchange="renderCatalog()" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
               <option value="ALL">全部狀態</option>
               <option value="COMPLETED">已完成測驗</option>
               <option value="UNCOMPLETED">尚未完成</option>
-              <option value="FAVORITE">我的收藏</option>
-              <option value="WATCH_LATER">稍後看</option>
             </select>
           </div>
 
-          <!-- 排序方式 (最新 / 最多預覽 / 最舊) -->
+          <!-- 新增：排序選單（最新上架 / 最多預覽 / 最舊上架） -->
           <div class="w-full lg:w-40">
             <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">排序方式</label>
             <select id="filter-sort" onchange="renderCatalog()" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
@@ -199,6 +200,28 @@
               <option value="most_viewed">最多預覽</option>
               <option value="oldest">最舊上架</option>
             </select>
+          </div>
+        </div>
+
+        <!-- 新增：快速清單切換（全部課程 / 我的收藏 / 稍後觀看） -->
+        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider mr-1">
+              <i class="fa-solid fa-bookmark text-indigo-500 mr-1"></i>快速清單：
+            </span>
+            <button type="button" onclick="setCatalogCollectionFilter('ALL')" id="catalog-col-ALL" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white shadow-sm transition">
+              全部課程
+            </button>
+            <button type="button" onclick="setCatalogCollectionFilter('FAVORITES')" id="catalog-col-FAVORITES" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-50 border border-slate-200 text-slate-600 hover:bg-rose-50 hover:text-rose-700 transition flex items-center gap-1.5">
+              <i class="fa-solid fa-heart text-rose-500"></i>
+              <span>我的收藏</span>
+              <span id="catalog-fav-count" class="px-1.5 py-0.5 rounded-full bg-white/80 text-[10px] font-bold">0</span>
+            </button>
+            <button type="button" onclick="setCatalogCollectionFilter('WATCH_LATER')" id="catalog-col-WATCH_LATER" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-50 border border-slate-200 text-slate-600 hover:bg-amber-50 hover:text-amber-700 transition flex items-center gap-1.5">
+              <i class="fa-solid fa-clock text-amber-500"></i>
+              <span>稍後觀看</span>
+              <span id="catalog-watch-count" class="px-1.5 py-0.5 rounded-full bg-white/80 text-[10px] font-bold">0</span>
+            </button>
           </div>
         </div>
 
@@ -246,10 +269,23 @@
       </div>
 
       <!-- 教材篩選與網格 -->
-      <div class="flex flex-wrap items-center gap-2">
-        <button onclick="setGalleryFilter('ALL')" id="gallery-filter-ALL" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white transition">全部教材</button>
-        <button onclick="setGalleryFilter('image')" id="gallery-filter-image" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition">圖片</button>
-        <button onclick="setGalleryFilter('pdf')" id="gallery-filter-pdf" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition">PDF 文件</button>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="setGalleryFilter('ALL')" id="gallery-filter-ALL" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white transition">全部教材</button>
+          <button onclick="setGalleryFilter('image')" id="gallery-filter-image" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition">圖片</button>
+          <button onclick="setGalleryFilter('pdf')" id="gallery-filter-pdf" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition">PDF 文件</button>
+          <button onclick="setGalleryFilter('FAVORITES')" id="gallery-filter-FAVORITES" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-rose-50 hover:text-rose-700 transition">
+            <i class="fa-solid fa-heart text-rose-500 mr-1"></i>我的收藏
+          </button>
+          <button onclick="setGalleryFilter('WATCH_LATER')" id="gallery-filter-WATCH_LATER" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-amber-50 hover:text-amber-700 transition">
+            <i class="fa-solid fa-clock text-amber-500 mr-1"></i>稍後觀看
+          </button>
+        </div>
+        <select id="gallery-sort" onchange="renderGallery()" class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-600 focus:outline-none focus:ring-2 focus:ring-sky-500">
+          <option value="newest">最新上架</option>
+          <option value="most_viewed">最多預覽</option>
+          <option value="oldest">最舊上架</option>
+        </select>
       </div>
 
       <div id="gallery-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
@@ -505,50 +541,61 @@
 
         <!-- 影片庫管理區塊 -->
         <div class="space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2 px-1">
-            <h3 class="text-sm font-bold text-slate-700 flex items-center gap-2">
-              <i class="fa-solid fa-video text-indigo-600"></i>
-              <span>教學影片庫（可個別編輯或直接勾選多段影片批量更改群組）</span>
-            </h3>
-            <div class="flex items-center gap-2 text-xs">
-              <button type="button" onclick="toggleSelectAllAdminVideos(true)" class="text-indigo-600 hover:underline font-semibold">全選影片</button>
-              <span class="text-slate-300">|</span>
-              <button type="button" onclick="toggleSelectAllAdminVideos(false)" class="text-slate-500 hover:underline font-semibold">取消全選</button>
-            </div>
-          </div>
+          <h3 class="text-sm font-bold text-slate-700 flex items-center gap-2 px-1">
+            <i class="fa-solid fa-video text-indigo-600"></i>
+            <span>教學影片庫（可個別編輯影片、分類、年級與隨堂測驗，或批次勾選更改群組）</span>
+          </h3>
 
-          <!-- 批量更改群組工具列（勾選影片後顯示） -->
-          <div id="admin-batch-edit-bar" class="hidden bg-indigo-50 border border-indigo-200 rounded-2xl p-4 space-y-3">
+          <!-- 新增：後台批次選取多段影片並更改群組工具列 -->
+          <div class="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="text-xs font-bold text-indigo-900 flex items-center gap-2">
-                <i class="fa-solid fa-check-double text-indigo-600"></i>
-                <span>已選取 <span id="admin-selected-video-count" class="text-indigo-600">0</span> 段影片 — 批量更改群組：</span>
+              <div class="flex items-center gap-2 text-xs font-bold text-indigo-900">
+                <i class="fa-solid fa-object-group text-indigo-600"></i>
+                <span>批次選取影片更改群組（已選取 <span id="batch-selected-video-count" class="text-indigo-700 text-sm">0</span> 部影片）</span>
               </div>
-              <button type="button" onclick="toggleSelectAllAdminVideos(false)" class="text-xs text-slate-500 hover:text-slate-800">清除選取</button>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="toggleSelectAllAdminVideos(true)" class="px-3 py-1.5 rounded-lg bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold transition">全選影片</button>
+                <button type="button" onclick="toggleSelectAllAdminVideos(false)" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-semibold transition">取消全選</button>
+              </div>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-600 mb-1">更改主題分類 / 學科（留空不變）</label>
-                <input type="text" id="batch-edit-category" placeholder="例如：數學邏輯、自然科學" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs" />
+
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+              <div class="md:col-span-4">
+                <label class="block text-[11px] font-semibold text-slate-700 mb-1">更改主題分類 / 學科（留空不變更）</label>
+                <input type="text" id="batch-group-category" list="batch-category-suggestions" placeholder="例如：數學邏輯、自然科學..." class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500" />
+                <datalist id="batch-category-suggestions"></datalist>
               </div>
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-600 mb-1">更改難度 / 程度</label>
-                <select id="batch-edit-difficulty" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs">
-                  <option value="">— 保持不變 —</option>
+              <div class="md:col-span-3">
+                <label class="block text-[11px] font-semibold text-slate-700 mb-1">更改難度等級 / 程度</label>
+                <select id="batch-group-difficulty" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500">
+                  <option value="">（不變更程度）</option>
                   <option value="初級">初級</option>
                   <option value="中級">中級</option>
                   <option value="高級">高級</option>
                 </select>
               </div>
-              <div class="flex items-end">
-                <button type="button" onclick="applyBatchEditVideos()" class="w-full py-2 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition">
-                  套用更改至所選影片
+              <div class="md:col-span-5 flex justify-end">
+                <button type="button" onclick="applyBatchVideoGroupUpdate()" class="w-full md:w-auto px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 transition">
+                  <i class="fa-solid fa-check-double"></i>
+                  <span>套用批次更改群組</span>
                 </button>
               </div>
             </div>
-            <div class="pt-2 border-t border-indigo-200/70">
-              <div class="text-[11px] font-semibold text-slate-600 mb-1.5">更改適用年級（勾選後將覆蓋所選影片的年級，未勾選任何年級則保持不變）：</div>
-              <div id="batch-edit-grades-checkboxes" class="flex flex-wrap gap-1.5"></div>
+
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-[11px] font-semibold text-slate-700">更改適用年級（勾選後將套用至所有已選影片；不勾選則保留各影片原年級）：</span>
+                <div class="flex gap-2 text-[11px]">
+                  <button type="button" onclick="selectBatchGradeGroup('primary')" class="text-indigo-600 hover:underline font-medium">全選小學</button>
+                  <span class="text-slate-300">|</span>
+                  <button type="button" onclick="selectBatchGradeGroup('secondary')" class="text-indigo-600 hover:underline font-medium">全選中學</button>
+                  <span class="text-slate-300">|</span>
+                  <button type="button" onclick="selectBatchGradeGroup('clear')" class="text-slate-500 hover:underline font-medium">清除年級</button>
+                </div>
+              </div>
+              <div id="batch-group-grades-checkboxes" class="flex flex-wrap gap-1.5">
+                <!-- 由 JS 動態生成小一至中六 Checkbox -->
+              </div>
             </div>
           </div>
 
@@ -708,7 +755,7 @@
   <footer class="bg-white border-t border-slate-200 py-6 mt-12">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
       <div class="flex items-center gap-3">
-        <span>© 2026 EduStream 智慧教學影片與測驗管理系統 — 支援雲端多設備實時同步</span>
+        <span>© 2026 EduStream 智慧教學影片與測驗管理系統 — 支援跨裝置雲端同步與本地保護</span>
         <span id="firebase-status-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[11px] font-medium">
           <i class="fa-solid fa-cloud text-[10px]"></i><span>Firebase 初始化中...</span>
         </span>
@@ -1141,11 +1188,15 @@
     </div>
   </div>
 
-  <!-- Firebase Modular SDK (v10) - 多設備實時同步 (Realtime Database) -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
-    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+  <script>
+    /**
+     * ============================================================================
+     * EduStream 智慧教學影片與測驗管理系統 - 核心邏輯
+     * ============================================================================
+     */
+
+    const STORAGE_KEY = 'edustream_system_data_v1';
+    const SESSION_KEY = 'edustream_current_user_v1';
 
     const firebaseConfig = {
       apiKey: "AIzaSyBYcBJU0LqqYI8TpPqrut850hRQB3BkPqw",
@@ -1157,97 +1208,140 @@
       measurementId: "G-WMKBDKFZD6"
     };
 
-    try {
-      const app = initializeApp(firebaseConfig);
-      try { getAnalytics(app); } catch (ae) {}
-      const db = getDatabase(app);
-      const dataRef = ref(db, 'edustream_data');
-      window._fbDbRef = dataRef;
-      window._fbSet = set;
-      window._fbConnected = true;
+    let firebaseDb = null;
+    let firebaseConnected = false;
+    let isApplyingRemoteUpdate = false;
+    let firebaseSyncTimer = null;
 
+    function updateFirebaseStatusBadge(status) {
       const badge = document.getElementById('firebase-status-badge');
-      if (badge) {
-        badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-medium';
-        badge.innerHTML = '<i class="fa-solid fa-cloud-check text-[10px]"></i><span>Firebase 實時同步中</span>';
-      }
-
-      // 監聽雲端資料變更，達成多設備同時實時更新
-      onValue(dataRef, (snapshot) => {
-        const remoteData = snapshot.val();
-        if (remoteData && typeof window.applyRemoteDataUpdate === 'function') {
-          window.applyRemoteDataUpdate(remoteData);
-        }
-      }, (err) => {
-        console.warn('Firebase 實時監聽提示:', err.message);
-      });
-    } catch (err) {
-      console.warn('Firebase 初始化提示:', err);
-      const badge = document.getElementById('firebase-status-badge');
-      if (badge) {
-        badge.innerHTML = '<i class="fa-solid fa-hard-drive text-[10px]"></i><span>本地儲存模式</span>';
+      if (!badge) return;
+      if (status === 'online') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-medium';
+        badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span><span>實時同步中 (雲端已連線)</span>';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-medium';
+        badge.innerHTML = '<i class="fa-solid fa-hard-drive text-[10px]"></i><span>本地離線模式 (保護不覆蓋)</span>';
       }
     }
-  </script>
 
-  <script>
-    /**
-     * ============================================================================
-     * EduStream 智慧教學影片與測驗管理系統 - 核心邏輯
-     * ============================================================================
-     */
+    function ensureAppDataShape(dataObj) {
+      if (!dataObj || typeof dataObj !== 'object') return false;
+      if (!Array.isArray(dataObj.videos)) dataObj.videos = [];
+      if (!Array.isArray(dataObj.students)) dataObj.students = [];
+      if (!Array.isArray(dataObj.records)) dataObj.records = [];
+      if (!dataObj.admin) dataObj.admin = { ...DEFAULT_DATA.admin };
+      if (!Array.isArray(dataObj.mediaItems)) dataObj.mediaItems = [];
+      if (!dataObj.videoNotes) dataObj.videoNotes = {};
+      if (!Array.isArray(dataObj.examQuestions)) dataObj.examQuestions = [];
+      if (!dataObj.examDrafts) dataObj.examDrafts = {};
+      if (!dataObj.studentQuestionPermissions) dataObj.studentQuestionPermissions = {};
+      if (!dataObj.notes) dataObj.notes = {};
+      if (!dataObj.userPreferences) dataObj.userPreferences = {};
+      if (typeof dataObj.lastUpdated !== 'number') dataObj.lastUpdated = 0;
+      return true;
+    }
 
-    const STORAGE_KEY = 'edustream_system_data_v1';
-    const SESSION_KEY = 'edustream_current_user_v1';
+    function refreshVisibleViewsAfterRemoteSync() {
+      // 保留目前正在播放的影片視圖不中斷
+      if (!document.getElementById('view-catalog').classList.contains('hidden')) {
+        renderCatalog();
+      }
+      if (!document.getElementById('view-gallery').classList.contains('hidden')) {
+        renderGallery();
+      }
+      if (!document.getElementById('view-exam').classList.contains('hidden')) {
+        renderExamView();
+      }
+      if (!document.getElementById('view-admin').classList.contains('hidden')) {
+        if (!document.getElementById('admin-panel-videos').classList.contains('hidden')) {
+          renderAdminVideos();
+          renderAdminMediaItems();
+        } else if (!document.getElementById('admin-panel-students').classList.contains('hidden')) {
+          renderAdminStudents();
+        } else if (!document.getElementById('admin-panel-records').classList.contains('hidden')) {
+          renderAdminRecords();
+        } else if (!document.getElementById('admin-panel-settings').classList.contains('hidden')) {
+          renderAdminSettings();
+        }
+      }
+    }
 
-    let _isApplyingRemoteUpdate = false;
+    function initFirebase() {
+      try {
+        if (typeof firebase !== 'undefined') {
+          if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+          }
+          if (firebase.database) {
+            firebaseDb = firebase.database();
+            firebaseConnected = true;
+            updateFirebaseStatusBadge('online');
+
+            // 監聽網路連線狀態
+            firebaseDb.ref('.info/connected').on('value', (snap) => {
+              if (snap.val() === true) {
+                firebaseConnected = true;
+                updateFirebaseStatusBadge('online');
+              } else {
+                firebaseConnected = false;
+                updateFirebaseStatusBadge('offline');
+              }
+            });
+
+            // 實時雙向同步：防衝突與防初始化保護機制
+            firebaseDb.ref('edustream_data').on('value', (snapshot) => {
+              const remoteData = snapshot.val();
+              // 嚴禁在雲端資料為空時用預設值覆蓋本地資料
+              if (!remoteData || typeof remoteData !== 'object') {
+                return;
+              }
+              ensureAppDataShape(remoteData);
+              const remoteTs = remoteData.lastUpdated || 0;
+              const localTs = (appData && appData.lastUpdated) ? appData.lastUpdated : 0;
+
+              // 僅當雲端資料比本地更新時才套用；避免舊緩存覆蓋新資料
+              if (remoteTs > localTs) {
+                isApplyingRemoteUpdate = true;
+                try {
+                  appData = remoteData;
+                  localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+                  refreshVisibleViewsAfterRemoteSync();
+                } catch (err) {
+                  console.warn('套用雲端更新時寫入本地緩存失敗:', err);
+                } finally {
+                  isApplyingRemoteUpdate = false;
+                }
+              }
+            }, (err) => {
+              console.warn('Firebase 實時監聽受限，已安全切換為本地離線保護模式:', err);
+              firebaseConnected = false;
+              updateFirebaseStatusBadge('offline');
+            });
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('Firebase 初始化失敗，已安全降級為本地模式:', err);
+      }
+      firebaseConnected = false;
+      updateFirebaseStatusBadge('offline');
+    }
 
     function syncDataToFirebase() {
-      if (_isApplyingRemoteUpdate) return;
-      if (window._fbConnected && window._fbDbRef && typeof window._fbSet === 'function') {
+      if (isApplyingRemoteUpdate || !firebaseConnected || !firebaseDb) return;
+      if (firebaseSyncTimer) clearTimeout(firebaseSyncTimer);
+      firebaseSyncTimer = setTimeout(() => {
         try {
-          window._fbSet(window._fbDbRef, appData).catch(err => {
+          firebaseDb.ref('edustream_data').set(appData).catch(err => {
             console.warn('Firebase 寫入受限或離線，保留本地儲存:', err.message);
+            updateFirebaseStatusBadge('offline');
           });
         } catch (err) {
           console.warn('Firebase 同步異常:', err);
         }
-      }
+      }, 250);
     }
-
-    window.applyRemoteDataUpdate = function(remoteData) {
-      if (!remoteData || !remoteData.videos) return;
-      try {
-        _isApplyingRemoteUpdate = true;
-        appData = remoteData;
-        if (!appData.videos) appData.videos = [];
-        if (!appData.students) appData.students = [];
-        if (!appData.records) appData.records = [];
-        if (!appData.admin) appData.admin = DEFAULT_DATA.admin;
-        if (!appData.mediaItems) appData.mediaItems = [];
-        if (!appData.videoNotes) appData.videoNotes = {};
-        if (!appData.examQuestions) appData.examQuestions = [];
-        if (!appData.examDrafts) appData.examDrafts = {};
-        if (!appData.studentQuestionPermissions) appData.studentQuestionPermissions = {};
-        if (!appData.notes) appData.notes = {};
-        if (!appData.userPrefs) appData.userPrefs = {};
-
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
-
-        if (!document.getElementById('view-catalog').classList.contains('hidden')) renderCatalog();
-        if (!document.getElementById('view-gallery').classList.contains('hidden')) renderGallery();
-        if (!document.getElementById('view-exam').classList.contains('hidden')) renderExamView();
-        if (!document.getElementById('view-admin').classList.contains('hidden')) {
-          renderAdminVideos();
-          renderAdminMediaItems();
-          renderAdminStudents();
-        }
-      } catch (e) {
-        console.warn('套用遠端同步資料失敗:', e);
-      } finally {
-        _isApplyingRemoteUpdate = false;
-      }
-    };
 
     // 年級清單常數 (小一至中六)
     const ALL_GRADES = ['小一', '小二', '小三', '小四', '小五', '小六', '中一', '中二', '中三', '中四', '中五', '中六'];
@@ -1275,7 +1369,7 @@
           attachments: [],
           description: '透過生活化的披薩分割動畫，帶你輕鬆理解什麼是等值分數、擴分、約分，以及異分母分數如何進行通分比較大小。',
           createdAt: '2026-11-01',
-          viewCount: 12,
+          views: 0,
           questions: [
             {
               id: 'q_101_1',
@@ -1314,7 +1408,7 @@
           attachments: [],
           description: '探索太陽系八大行星的排列順序、類地行星與類木行星的差異，並了解地球自轉造成晝夜交替、公轉與地軸傾斜造成四季變化的原理。',
           createdAt: '2026-11-05',
-          viewCount: 8,
+          views: 0,
           questions: [
             {
               id: 'q_102_1',
@@ -1345,7 +1439,7 @@
           attachments: [],
           description: '徹底釐清過去簡單式與現在完成式 (have/has + p.p.) 的使用時機，掌握 since 與 for 的搭配技巧。（本範例示範 MP4 直連影片播放）',
           createdAt: '2026-11-10',
-          viewCount: 15,
+          views: 0,
           questions: [
             {
               id: 'q_103_1',
@@ -1383,13 +1477,15 @@
         }
       ],
       notes: {},
-      userPrefs: {}
+      userPreferences: {},
+      lastUpdated: 1
     };
 
     // 全域狀態變數
     let appData = null;
     let currentUser = null;
     let selectedGradeFilters = new Set();
+    let catalogCollectionFilter = 'ALL'; // 'ALL' | 'FAVORITES' | 'WATCH_LATER'
     let selectedAdminVideoIds = new Set();
     let currentPlayingVideoId = null;
     let currentPlayingKind = 'video'; // 'video' | 'media'
@@ -1401,57 +1497,78 @@
     let currentActiveQuizQuestions = [];
 
     /**
+     * 使用者個人偏好（收藏 / 稍後觀看）
+     */
+    function getUserPrefKey() {
+      return currentUser ? `${currentUser.role}_${currentUser.id || currentUser.username}` : 'guest';
+    }
+
+    function getUserPrefs() {
+      if (!appData.userPreferences) appData.userPreferences = {};
+      const key = getUserPrefKey();
+      if (!appData.userPreferences[key]) {
+        appData.userPreferences[key] = { favorites: [], watchLater: [] };
+      }
+      if (!Array.isArray(appData.userPreferences[key].favorites)) appData.userPreferences[key].favorites = [];
+      if (!Array.isArray(appData.userPreferences[key].watchLater)) appData.userPreferences[key].watchLater = [];
+      return appData.userPreferences[key];
+    }
+
+    function toggleFavoriteItem(itemId) {
+      const prefs = getUserPrefs();
+      const idx = prefs.favorites.indexOf(itemId);
+      if (idx === -1) {
+        prefs.favorites.push(itemId);
+        showToast('已加入我的收藏');
+      } else {
+        prefs.favorites.splice(idx, 1);
+        showToast('已從收藏移除', 'info');
+      }
+      saveDataToStorage();
+      if (!document.getElementById('view-catalog').classList.contains('hidden')) renderCatalog();
+      if (!document.getElementById('view-gallery').classList.contains('hidden')) renderGallery();
+    }
+
+    function toggleWatchLaterItem(itemId) {
+      const prefs = getUserPrefs();
+      const idx = prefs.watchLater.indexOf(itemId);
+      if (idx === -1) {
+        prefs.watchLater.push(itemId);
+        showToast('已加入稍後觀看');
+      } else {
+        prefs.watchLater.splice(idx, 1);
+        showToast('已從稍後觀看移除', 'info');
+      }
+      saveDataToStorage();
+      if (!document.getElementById('view-catalog').classList.contains('hidden')) renderCatalog();
+      if (!document.getElementById('view-gallery').classList.contains('hidden')) renderGallery();
+    }
+
+    function setCatalogCollectionFilter(mode) {
+      catalogCollectionFilter = mode;
+      ['ALL', 'FAVORITES', 'WATCH_LATER'].forEach(m => {
+        const btn = document.getElementById(`catalog-col-${m}`);
+        if (!btn) return;
+        if (m === mode) {
+          btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white shadow-sm transition flex items-center gap-1.5';
+        } else {
+          btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5';
+        }
+      });
+      renderCatalog();
+    }
+
+    /**
      * 初始化應用程式
      */
     function initApp() {
       loadDataFromStorage();
       loadSessionFromStorage();
       initFilterGradeButtons();
-      initBatchEditGradeButtons();
+      initBatchGroupGradeCheckboxes();
       updateHeaderAuthUI();
       renderCatalog();
-    }
-
-    /**
-     * 取得目前帳號的偏好設定 (收藏 / 稍後看)
-     */
-    function getCurrentUserPrefs() {
-      if (!appData.userPrefs) appData.userPrefs = {};
-      const key = currentUser ? `${currentUser.role}_${currentUser.id || currentUser.username}` : 'guest';
-      if (!appData.userPrefs[key]) {
-        appData.userPrefs[key] = { favorites: [], watchLater: [] };
-      }
-      if (!Array.isArray(appData.userPrefs[key].favorites)) appData.userPrefs[key].favorites = [];
-      if (!Array.isArray(appData.userPrefs[key].watchLater)) appData.userPrefs[key].watchLater = [];
-      return appData.userPrefs[key];
-    }
-
-    function toggleVideoFavorite(videoId) {
-      const prefs = getCurrentUserPrefs();
-      const idx = prefs.favorites.indexOf(videoId);
-      if (idx === -1) {
-        prefs.favorites.push(videoId);
-        showToast('已加入收藏', 'success');
-      } else {
-        prefs.favorites.splice(idx, 1);
-        showToast('已取消收藏', 'info');
-      }
-      saveDataToStorage();
-      renderCatalog();
-    }
-
-    function toggleVideoWatchLater(videoId) {
-      const prefs = getCurrentUserPrefs();
-      const idx = prefs.watchLater.indexOf(videoId);
-      if (idx === -1) {
-        prefs.watchLater.push(videoId);
-        showToast('已加入「稍後看」', 'success');
-      } else {
-        prefs.watchLater.splice(idx, 1);
-        showToast('已從「稍後看」移除', 'info');
-      }
-      saveDataToStorage();
-      renderCatalog();
+      initFirebase();
     }
 
     /**
@@ -1462,33 +1579,23 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           appData = JSON.parse(raw);
-          if (!appData.videos) appData.videos = [];
-          if (!appData.students) appData.students = [];
-          if (!appData.records) appData.records = [];
-          if (!appData.admin) appData.admin = DEFAULT_DATA.admin;
-          if (!appData.mediaItems) appData.mediaItems = [];
-          if (!appData.videoNotes) appData.videoNotes = {};
-          if (!appData.examQuestions) appData.examQuestions = [];
-          if (!appData.examDrafts) appData.examDrafts = {};
-          if (!appData.studentQuestionPermissions) appData.studentQuestionPermissions = {};
-          if (!appData.notes) appData.notes = {};
-          if (!appData.userPrefs) appData.userPrefs = {};
+          ensureAppDataShape(appData);
         } else {
           appData = JSON.parse(JSON.stringify(DEFAULT_DATA));
-          appData.mediaItems = [];
-          appData.videoNotes = {};
-          appData.examQuestions = [];
-          appData.examDrafts = {};
-          appData.studentQuestionPermissions = {};
-          saveDataToStorage();
+          ensureAppDataShape(appData);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
         }
       } catch (e) {
         console.error('讀取資料失敗:', e);
         appData = JSON.parse(JSON.stringify(DEFAULT_DATA));
+        ensureAppDataShape(appData);
       }
     }
 
     function saveDataToStorage() {
+      if (!isApplyingRemoteUpdate) {
+        appData.lastUpdated = Date.now();
+      }
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
         syncDataToFirebase();
@@ -2010,7 +2117,13 @@
 
     function renderCatalog() {
       const authorizedVideos = getAuthorizedVideos();
-      const prefs = getCurrentUserPrefs();
+      const prefs = getUserPrefs();
+
+      // 更新快速清單數量角標
+      const favCountEl = document.getElementById('catalog-fav-count');
+      const watchCountEl = document.getElementById('catalog-watch-count');
+      if (favCountEl) favCountEl.textContent = authorizedVideos.filter(v => prefs.favorites.includes(v.id)).length;
+      if (watchCountEl) watchCountEl.textContent = authorizedVideos.filter(v => prefs.watchLater.includes(v.id)).length;
 
       const catSelect = document.getElementById('filter-category');
       const currentCatVal = catSelect.value;
@@ -2026,7 +2139,7 @@
       const selectedDiff = document.getElementById('filter-difficulty').value;
       const selectedStatus = document.getElementById('filter-status').value;
       const sortEl = document.getElementById('filter-sort');
-      const sortBy = sortEl ? sortEl.value : 'newest';
+      const sortMode = sortEl ? sortEl.value : 'newest';
 
       document.getElementById('stat-total-videos').textContent = authorizedVideos.length;
       if (currentUser && currentUser.role === 'student') {
@@ -2037,6 +2150,8 @@
       }
 
       const filteredVideos = authorizedVideos.filter(video => {
+        if (catalogCollectionFilter === 'FAVORITES' && !prefs.favorites.includes(video.id)) return false;
+        if (catalogCollectionFilter === 'WATCH_LATER' && !prefs.watchLater.includes(video.id)) return false;
         if (selectedCat !== 'ALL' && (video.category || '未分類') !== selectedCat) return false;
         if (selectedDiff !== 'ALL' && video.difficulty !== selectedDiff) return false;
         if (keyword) {
@@ -2050,20 +2165,18 @@
         const completion = getStudentVideoCompletion(video.id);
         if (selectedStatus === 'COMPLETED' && !completion) return false;
         if (selectedStatus === 'UNCOMPLETED' && completion) return false;
-        if (selectedStatus === 'FAVORITE' && !prefs.favorites.includes(video.id)) return false;
-        if (selectedStatus === 'WATCH_LATER' && !prefs.watchLater.includes(video.id)) return false;
 
         return true;
       });
 
-      // 套用排序 (最新 / 最多預覽 / 最舊)
+      // 依排序模式排序（最新上架 / 最多預覽 / 最舊上架）
       filteredVideos.sort((a, b) => {
-        if (sortBy === 'most_viewed') {
-          return (b.viewCount || 0) - (a.viewCount || 0);
+        if (sortMode === 'most_viewed') {
+          return (b.views || 0) - (a.views || 0);
         }
         const dateA = a.createdAt || '';
         const dateB = b.createdAt || '';
-        if (sortBy === 'oldest') {
+        if (sortMode === 'oldest') {
           return dateA.localeCompare(dateB);
         }
         return dateB.localeCompare(dateA);
@@ -2078,7 +2191,7 @@
               <i class="fa-solid fa-folder-open"></i>
             </div>
             <h3 class="text-lg font-bold text-slate-800">找不到符合條件的教學影片</h3>
-            <p class="text-sm text-slate-500">請嘗試放寬年級、難度或清除關鍵字條件。</p>
+            <p class="text-sm text-slate-500">請嘗試放寬年級、難度、清單篩選或清除關鍵字條件。</p>
           </div>
         `;
         return;
@@ -2113,8 +2226,8 @@
               const qCount = video.questions ? video.questions.length : 0;
               const atts = video.attachments || [];
               const isFav = prefs.favorites.includes(video.id);
-              const isLater = prefs.watchLater.includes(video.id);
-              const viewCount = video.viewCount || 0;
+              const isWatch = prefs.watchLater.includes(video.id);
+              const viewsCount = video.views || 0;
               return `
                 <div onclick="openVideoPlayer('${video.id}', 'video')" class="group bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-200 cursor-pointer flex flex-col">
                   <div class="relative aspect-video bg-slate-900 overflow-hidden">
@@ -2141,8 +2254,8 @@
                       <span class="px-2.5 py-1 rounded-lg text-xs font-bold shadow-sm ${diffColors[video.difficulty] || 'bg-slate-100 text-slate-800'}">
                         ${escapeHTML(video.difficulty)}
                       </span>
-                      <span class="px-2 py-1 rounded-lg bg-slate-900/70 text-white text-[10px] font-medium shadow-sm">
-                        <i class="fa-regular fa-eye mr-0.5"></i>${viewCount}
+                      <span class="px-2 py-1 rounded-lg bg-black/60 backdrop-blur-sm text-white text-[10px] font-semibold">
+                        <i class="fa-solid fa-eye mr-0.5"></i>${viewsCount}
                       </span>
                       ${atts.length > 0 ? `<span class="px-2 py-1 rounded-lg bg-white/90 text-slate-700 text-[10px] font-bold shadow-sm"><i class="fa-solid fa-paperclip"></i> ${atts.length}</span>` : ''}
                     </div>
@@ -2161,11 +2274,11 @@
 
                     <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                       <div class="flex items-center gap-1.5">
-                        <button type="button" onclick="event.stopPropagation(); toggleVideoFavorite('${video.id}')" class="px-2.5 py-1 rounded-lg border text-xs font-semibold flex items-center gap-1 transition ${isFav ? 'bg-rose-50 text-rose-600 border-rose-200' : 'bg-slate-50 hover:bg-rose-50 text-slate-600 hover:text-rose-600 border-slate-200'}" title="收藏">
-                          <i class="${isFav ? 'fa-solid' : 'fa-regular'} fa-heart"></i><span>${isFav ? '已收藏' : '收藏'}</span>
+                        <button type="button" onclick="event.stopPropagation(); toggleFavoriteItem('${video.id}')" class="px-2.5 py-1 rounded-lg border text-xs font-semibold flex items-center gap-1 transition ${isFav ? 'bg-rose-50 text-rose-600 border-rose-200' : 'bg-white text-slate-500 border-slate-200 hover:bg-rose-50 hover:text-rose-600'}" title="收藏">
+                          <i class="${isFav ? 'fa-solid' : 'fa-regular'} fa-heart"></i><span>收藏</span>
                         </button>
-                        <button type="button" onclick="event.stopPropagation(); toggleVideoWatchLater('${video.id}')" class="px-2.5 py-1 rounded-lg border text-xs font-semibold flex items-center gap-1 transition ${isLater ? 'bg-sky-50 text-sky-700 border-sky-200' : 'bg-slate-50 hover:bg-sky-50 text-slate-600 hover:text-sky-700 border-slate-200'}" title="稍後看">
-                          <i class="${isLater ? 'fa-solid' : 'fa-regular'} fa-clock"></i><span>${isLater ? '稍後看中' : '稍後看'}</span>
+                        <button type="button" onclick="event.stopPropagation(); toggleWatchLaterItem('${video.id}')" class="px-2.5 py-1 rounded-lg border text-xs font-semibold flex items-center gap-1 transition ${isWatch ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-white text-slate-500 border-slate-200 hover:bg-amber-50 hover:text-amber-700'}" title="稍後觀看">
+                          <i class="${isWatch ? 'fa-solid' : 'fa-regular'} fa-clock"></i><span>稍後看</span>
                         </button>
                       </div>
                       <div class="flex items-center gap-1.5">
@@ -2205,10 +2318,11 @@
           showToast('您目前沒有權限檢視此課程', 'error');
           return;
         }
-        // 累計影片預覽次數
-        item.viewCount = (item.viewCount || 0) + 1;
-        saveDataToStorage();
       }
+
+      // 每次打開影片或教材播放器時自動增加預覽次數並同步儲存
+      item.views = (item.views || 0) + 1;
+      saveDataToStorage();
 
       if (!document.getElementById('view-gallery').classList.contains('hidden')) {
         previousViewBeforePlayer = 'gallery';
@@ -2607,85 +2721,104 @@
       if (tabName === 'settings') renderAdminSettings();
     }
 
-    // --- 後台多選影片批量更改群組 ---
-    function initBatchEditGradeButtons() {
-      const container = document.getElementById('batch-edit-grades-checkboxes');
+    // --- 批次更改群組工具列 ---
+    function initBatchGroupGradeCheckboxes() {
+      const container = document.getElementById('batch-group-grades-checkboxes');
       if (!container) return;
       container.innerHTML = ALL_GRADES.map(g => `
-        <label class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 cursor-pointer hover:bg-indigo-50">
-          <input type="checkbox" name="batch_edit_grade_cb" value="${g}" class="rounded text-indigo-600" />
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 cursor-pointer hover:bg-indigo-50">
+          <input type="checkbox" name="batch_group_grade_cb" value="${g}" class="rounded text-indigo-600 focus:ring-indigo-500" />
           <span>${g}</span>
         </label>
       `).join('');
     }
 
-    function updateBatchEditBar() {
-      const bar = document.getElementById('admin-batch-edit-bar');
-      const countEl = document.getElementById('admin-selected-video-count');
-      if (!bar || !countEl) return;
-      const validIds = new Set(appData.videos.map(v => v.id));
-      selectedAdminVideoIds.forEach(id => {
-        if (!validIds.has(id)) selectedAdminVideoIds.delete(id);
+    function selectBatchGradeGroup(group) {
+      const primary = ['小一', '小二', '小三', '小四', '小五', '小六'];
+      const secondary = ['中一', '中二', '中三', '中四', '中五', '中六'];
+      document.querySelectorAll('input[name="batch_group_grade_cb"]').forEach(cb => {
+        if (group === 'primary') cb.checked = primary.includes(cb.value);
+        else if (group === 'secondary') cb.checked = secondary.includes(cb.value);
+        else cb.checked = false;
       });
-      countEl.textContent = selectedAdminVideoIds.size;
-      if (selectedAdminVideoIds.size > 0) {
-        bar.classList.remove('hidden');
-      } else {
-        bar.classList.add('hidden');
-      }
     }
 
     function toggleSelectAdminVideo(videoId, checked) {
       if (checked) selectedAdminVideoIds.add(videoId);
       else selectedAdminVideoIds.delete(videoId);
-      updateBatchEditBar();
+      updateBatchSelectedVideoCount();
     }
 
     function toggleSelectAllAdminVideos(selectAll) {
-      selectedAdminVideoIds.clear();
       if (selectAll) {
         appData.videos.forEach(v => selectedAdminVideoIds.add(v.id));
+      } else {
+        selectedAdminVideoIds.clear();
       }
       renderAdminVideos();
     }
 
-    function applyBatchEditVideos() {
-      if (selectedAdminVideoIds.size === 0) return;
-      const newCat = document.getElementById('batch-edit-category').value.trim();
-      const newDiff = document.getElementById('batch-edit-difficulty').value;
-      const newGrades = Array.from(document.querySelectorAll('input[name="batch_edit_grade_cb"]:checked')).map(cb => cb.value);
+    function updateBatchSelectedVideoCount() {
+      const el = document.getElementById('batch-selected-video-count');
+      if (el) el.textContent = selectedAdminVideoIds.size;
+    }
 
-      if (!newCat && !newDiff && newGrades.length === 0) {
-        showToast('請至少填寫一項要更改的群組欄位（主題分類、難度或年級）', 'error');
+    function applyBatchVideoGroupUpdate() {
+      if (!currentUser || currentUser.role !== 'admin') return;
+      if (selectedAdminVideoIds.size === 0) {
+        showToast('請先勾選至少一部要更改群組的影片', 'error');
+        return;
+      }
+      const newCategory = document.getElementById('batch-group-category').value.trim();
+      const newDifficulty = document.getElementById('batch-group-difficulty').value;
+      const newGrades = Array.from(document.querySelectorAll('input[name="batch_group_grade_cb"]:checked')).map(cb => cb.value);
+
+      if (!newCategory && !newDifficulty && newGrades.length === 0) {
+        showToast('請至少填寫主題分類、選擇難度或勾選一個適用年級', 'error');
         return;
       }
 
-      let updated = 0;
+      let updatedCount = 0;
       appData.videos.forEach(v => {
-        if (!selectedAdminVideoIds.has(v.id)) return;
-        if (newCat) v.category = newCat;
-        if (newDiff) v.difficulty = newDiff;
-        if (newGrades.length > 0) v.grades = [...newGrades];
-        updated++;
+        if (selectedAdminVideoIds.has(v.id)) {
+          if (newCategory) v.category = newCategory;
+          if (newDifficulty) v.difficulty = newDifficulty;
+          if (newGrades.length > 0) v.grades = [...newGrades];
+          updatedCount++;
+        }
       });
 
       saveDataToStorage();
-      document.getElementById('batch-edit-category').value = '';
-      document.getElementById('batch-edit-difficulty').value = '';
-      document.querySelectorAll('input[name="batch_edit_grade_cb"]').forEach(cb => cb.checked = false);
       selectedAdminVideoIds.clear();
+      document.getElementById('batch-group-category').value = '';
+      document.getElementById('batch-group-difficulty').value = '';
+      selectBatchGradeGroup('clear');
       renderAdminVideos();
       renderCatalog();
-      showToast(`已成功批量更新 ${updated} 段影片的群組設定！`, 'success');
+      showToast(`已成功批次更新 ${updatedCount} 部影片的群組設定！`, 'success');
     }
 
     // --- 1. 影片與題庫管理 ---
     function renderAdminVideos() {
       document.getElementById('admin-video-count').textContent = appData.videos.length;
+
+      // 清理已不存在的勾選 ID
+      const validIds = new Set(appData.videos.map(v => v.id));
+      selectedAdminVideoIds.forEach(id => {
+        if (!validIds.has(id)) selectedAdminVideoIds.delete(id);
+      });
+      updateBatchSelectedVideoCount();
+
+      // 更新批次分類建議清單
+      const batchCatList = document.getElementById('batch-category-suggestions');
+      if (batchCatList) {
+        const categories = [...new Set(appData.videos.map(v => v.category).filter(Boolean))];
+        batchCatList.innerHTML = categories.map(c => `<option value="${escapeHTML(c)}">`).join('');
+      }
+
       const container = document.getElementById('admin-videos-list');
 
       if (appData.videos.length === 0) {
-        updateBatchEditBar();
         container.innerHTML = `<div class="col-span-full bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">目前沒有任何影片，請點擊右上角「新增教學影片與測驗」或「批量上傳」。</div>`;
         return;
       }
@@ -2702,12 +2835,12 @@
         };
 
         return `
-          <div class="bg-white rounded-2xl border ${isChecked ? 'border-indigo-500 ring-2 ring-indigo-100' : 'border-slate-200'} p-4 shadow-sm flex flex-col justify-between gap-4 transition">
+          <div class="bg-white rounded-2xl border ${isChecked ? 'border-indigo-500 ring-2 ring-indigo-200' : 'border-slate-200'} p-4 shadow-sm flex flex-col justify-between gap-4 transition">
             <div class="flex gap-3">
               <div class="pt-1 shrink-0">
-                <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleSelectAdminVideo('${video.id}', this.checked)" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer" title="選取以批量更改群組" />
+                <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleSelectAdminVideo('${video.id}', this.checked)" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer" title="選取以批次更改群組" />
               </div>
-              <div class="w-32 h-20 rounded-xl bg-slate-900 overflow-hidden shrink-0 relative">
+              <div class="w-28 h-20 rounded-xl bg-slate-900 overflow-hidden shrink-0 relative">
                 ${getVideoCoverHTML(video)}
               </div>
               <div class="space-y-1 flex-1 min-w-0">
@@ -2715,6 +2848,7 @@
                   <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[11px] font-bold">${escapeHTML(video.category || '未分類')}</span>
                   <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-medium">${escapeHTML(video.difficulty || '初級')}</span>
                   <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[11px] font-medium">${sourceLabels[parsed.type] || '網址'}</span>
+                  <span class="px-2 py-0.5 rounded bg-slate-50 text-slate-500 text-[11px]"><i class="fa-solid fa-eye mr-0.5"></i>${video.views || 0}</span>
                 </div>
                 <h4 class="font-bold text-sm text-slate-900 truncate">${escapeHTML(video.title)}</h4>
                 <div class="text-xs text-slate-500">適用年級：${(video.grades || []).join('、') || '全學年'}</div>
@@ -2736,7 +2870,6 @@
           </div>
         `;
       }).join('');
-      updateBatchEditBar();
     }
 
     // --- 後台個別管理圖片與 PDF 教材 ---
@@ -3228,7 +3361,7 @@
           grades,
           description,
           createdAt: now.toISOString().split('T')[0],
-          viewCount: 0,
+          views: 0,
           questions
         });
         showToast('已成功新增教學影片與測驗！');
@@ -3365,7 +3498,7 @@
             attachments: [],
             description: '',
             createdAt: todayStr,
-            viewCount: 0,
+            views: 0,
             questions: []
           });
           addedVideos++;
@@ -3382,6 +3515,7 @@
             note: '',
             description: '',
             createdAt: todayStr,
+            views: 0,
             questions: []
           });
           addedPdfs++;
@@ -3398,6 +3532,7 @@
             note: '',
             description: '',
             createdAt: todayStr,
+            views: 0,
             questions: []
           });
           addedImages++;
@@ -3430,7 +3565,7 @@
               attachments: [],
               description: `原始檔名：${file.name}`,
               createdAt: todayStr,
-              viewCount: 0,
+              views: 0,
               questions: []
             });
             addedVideos++;
@@ -3447,6 +3582,7 @@
               note: `原始檔名：${file.name}`,
               description: `原始檔名：${file.name}`,
               createdAt: todayStr,
+              views: 0,
               questions: []
             });
             addedPdfs++;
@@ -3463,6 +3599,7 @@
               note: `原始檔名：${file.name}`,
               description: `原始檔名：${file.name}`,
               createdAt: todayStr,
+              views: 0,
               questions: []
             });
             addedImages++;
@@ -3804,7 +3941,7 @@
                   attachments: [],
                   description,
                   createdAt: todayStr,
-                  viewCount: 0,
+                  views: 0,
                   questions: importedQs || []
                 });
               } else {
@@ -3819,6 +3956,7 @@
                   note: description,
                   description,
                   createdAt: todayStr,
+                  views: 0,
                   questions: importedQs || []
                 });
               }
@@ -4146,8 +4284,7 @@
             throw new Error('格式不符');
           }
           appData = imported;
-          if (!appData.mediaItems) appData.mediaItems = [];
-          if (!appData.userPrefs) appData.userPrefs = {};
+          ensureAppDataShape(appData);
           saveDataToStorage();
           renderAdminVideos();
           renderAdminMediaItems();
@@ -4169,12 +4306,7 @@
         '此操作將會清除您目前新增的所有影片、教材、子帳號與作答紀錄，並還原回系統最初的 3 部範例影片與 2 個測試子帳號。確定要繼續嗎？',
         () => {
           appData = JSON.parse(JSON.stringify(DEFAULT_DATA));
-          appData.mediaItems = [];
-          appData.videoNotes = {};
-          appData.examQuestions = [];
-          appData.examDrafts = {};
-          appData.studentQuestionPermissions = {};
-          appData.userPrefs = {};
+          ensureAppDataShape(appData);
           saveDataToStorage();
           switchAdminTab('videos');
           renderCatalog();
@@ -4225,76 +4357,79 @@
         return;
       }
       if (!currentPlayingVideoId) return;
-      const isMedia = currentPlayingKind === 'media';
-      const collection = isMedia ? (appData.mediaItems || []) : appData.videos;
-      const item = collection.find(v => v.id === currentPlayingVideoId);
-      if (!item) return;
-      openConfirmModal(
-        '刪除項目',
-        `確定要刪除「${item.title}」嗎？此操作將一併移除該項目的隨堂題目。`,
-        () => {
-          if (isMedia) {
-            appData.mediaItems = (appData.mediaItems || []).filter(m => m.id !== currentPlayingVideoId);
-          } else {
-            appData.videos = appData.videos.filter(v => v.id !== currentPlayingVideoId);
-            selectedAdminVideoIds.delete(currentPlayingVideoId);
-          }
-          saveDataToStorage();
-          currentPlayingVideoId = null;
-          goBackFromPlayer();
-          showToast('已刪除該項目', 'info');
-        }
-      );
+      if (currentPlayingKind === 'media') {
+        confirmDeleteMedia(currentPlayingVideoId);
+      } else {
+        confirmDeleteVideo(currentPlayingVideoId);
+      }
     }
 
     /**
-     * ==================== 分頁1: 圖片與教材庫 ====================
+     * ==================== 分頁1: 圖片與教材庫 (Gallery & Lightbox) ====================
      */
-    function setGalleryFilter(type) {
-      currentGalleryFilter = type;
-      ['ALL', 'image', 'pdf'].forEach(t => {
+    function setGalleryFilter(filterType) {
+      currentGalleryFilter = filterType;
+      ['ALL', 'image', 'pdf', 'FAVORITES', 'WATCH_LATER'].forEach(t => {
         const btn = document.getElementById(`gallery-filter-${t}`);
         if (!btn) return;
-        btn.className = t === type
-          ? 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white transition'
-          : 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition';
+        if (t === filterType) {
+          btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white transition';
+        } else {
+          btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition';
+        }
       });
       renderGallery();
     }
 
     function parseMediaUrl(rawUrl, type) {
-      const url = (rawUrl || '').trim();
+      if (!rawUrl) return { displayUrl: '', isGoogleDrive: false };
+      const url = rawUrl.trim();
       const gdMatch = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/) || url.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/);
       if (gdMatch && gdMatch[1]) {
-        const fileId = gdMatch[1];
+        const id = gdMatch[1];
         if (type === 'image') {
-          return {
-            displayUrl: `https://drive.google.com/thumbnail?id=${fileId}&sz=w1200`,
-            openUrl: `https://drive.google.com/file/d/${fileId}/view`
-          };
+          return { displayUrl: `https://drive.google.com/thumbnail?id=${id}&sz=w1200`, isGoogleDrive: true };
         }
-        return {
-          displayUrl: `https://drive.google.com/file/d/${fileId}/preview`,
-          openUrl: `https://drive.google.com/file/d/${fileId}/view`
-        };
+        return { displayUrl: `https://drive.google.com/file/d/${id}/preview`, isGoogleDrive: true };
       }
-      return { displayUrl: url, openUrl: url };
+      return { displayUrl: url, isGoogleDrive: false };
     }
 
     function renderGallery() {
       const adminActions = document.getElementById('gallery-admin-actions');
-      if (adminActions) {
-        if (currentUser && currentUser.role === 'admin') {
-          adminActions.classList.remove('hidden');
-        } else {
-          adminActions.classList.add('hidden');
-        }
+      if (currentUser && currentUser.role === 'admin') {
+        adminActions.classList.remove('hidden');
+      } else {
+        adminActions.classList.add('hidden');
       }
 
-      const items = (appData.mediaItems || []).filter(m => currentGalleryFilter === 'ALL' || m.type === currentGalleryFilter);
+      const prefs = getUserPrefs();
       const grid = document.getElementById('gallery-grid');
+      const items = (appData.mediaItems || []).filter(item => {
+        if (currentGalleryFilter === 'ALL') return true;
+        if (currentGalleryFilter === 'FAVORITES') return prefs.favorites.includes(item.id);
+        if (currentGalleryFilter === 'WATCH_LATER') return prefs.watchLater.includes(item.id);
+        return item.type === currentGalleryFilter;
+      });
+
+      const sortEl = document.getElementById('gallery-sort');
+      const sortMode = sortEl ? sortEl.value : 'newest';
+      items.sort((a, b) => {
+        if (sortMode === 'most_viewed') return (b.views || 0) - (a.views || 0);
+        const dateA = a.createdAt || '';
+        const dateB = b.createdAt || '';
+        if (sortMode === 'oldest') return dateA.localeCompare(dateB);
+        return dateB.localeCompare(dateA);
+      });
+
       if (items.length === 0) {
-        grid.innerHTML = `<div class="col-span-full bg-white p-10 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">目前尚無教材內容，${currentUser && currentUser.role === 'admin' ? '請點擊右上角批量貼上連結或新增圖片/PDF。' : '請等待主帳號上傳教材。'}</div>`;
+        grid.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl p-12 text-center border border-slate-200 space-y-2">
+            <i class="fa-solid fa-folder-open text-4xl text-slate-300"></i>
+            <p class="text-sm font-bold text-slate-700">目前尚無符合條件的圖片或 PDF 教材</p>
+            <p class="text-xs text-slate-500">主控帳號可點擊右上角「批量貼上連結 / 上傳」一次匯入多筆教材。</p>
+          </div>
+        `;
         return;
       }
 
@@ -4302,46 +4437,55 @@
         const parsed = parseMediaUrl(item.url, item.type);
         const isAdmin = currentUser && currentUser.role === 'admin';
         const qCount = item.questions ? item.questions.length : 0;
+        const isFav = prefs.favorites.includes(item.id);
+        const isWatch = prefs.watchLater.includes(item.id);
+        const viewsCount = item.views || 0;
         return `
-          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
-            ${item.type === 'image' ? `
-              <div onclick="openLightbox('${escapeHTML(parsed.displayUrl)}', '${escapeHTML(item.title)}')" class="aspect-video bg-slate-100 overflow-hidden cursor-zoom-in relative group">
-                <img src="${escapeHTML(parsed.displayUrl)}" alt="${escapeHTML(item.title)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
-                <div class="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition flex items-center justify-center">
-                  <span class="opacity-0 group-hover:opacity-100 px-2.5 py-1 rounded-full bg-black/60 text-white text-xs font-medium"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>點擊放大</span>
-                </div>
-                ${qCount > 0 ? `<span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-slate-900/75 text-white text-[10px] font-semibold">${qCount} 題測驗</span>` : ''}
-              </div>
-            ` : `
-              <a href="${escapeHTML(parsed.openUrl)}" target="_blank" rel="noopener noreferrer" class="aspect-video bg-rose-50 flex flex-col items-center justify-center text-rose-600 hover:bg-rose-100 transition relative">
-                <i class="fa-solid fa-file-pdf text-4xl mb-2"></i>
-                <span class="text-xs font-bold">開啟 PDF 檢視</span>
-                ${qCount > 0 ? `<span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-slate-900/75 text-white text-[10px] font-semibold">${qCount} 題測驗</span>` : ''}
-              </a>
-            `}
-            <div class="p-3.5 flex-1 flex flex-col justify-between gap-2">
-              <div>
-                <div class="flex flex-wrap items-center gap-1 mb-1">
-                  <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">${escapeHTML(item.category || '未分類教材')}</span>
-                  ${item.difficulty ? `<span class="text-[10px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-600">${escapeHTML(item.difficulty)}</span>` : ''}
-                </div>
-                <div class="font-bold text-sm text-slate-900 line-clamp-1">${escapeHTML(item.title)}</div>
-                ${(item.description || item.note) ? `<div class="text-xs text-slate-500 mt-0.5 line-clamp-2">${escapeHTML(item.description || item.note)}</div>` : ''}
-              </div>
-              <div class="flex items-center justify-between pt-2 border-t border-slate-100 gap-1">
-                <button onclick="openVideoPlayer('${item.id}', 'media')" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition">
-                  <i class="fa-solid fa-pen-to-square mr-1"></i>檢視 / 測驗
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col">
+            <div onclick="openVideoPlayer('${item.id}', 'media')" class="aspect-[4/3] bg-slate-100 relative overflow-hidden flex items-center justify-center cursor-pointer group">
+              ${item.type === 'image' ? `
+                <img src="${escapeHTML(parsed.displayUrl)}" alt="${escapeHTML(item.title)}"
+                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                <button type="button" onclick="event.stopPropagation(); openLightbox('${escapeHTML(parsed.displayUrl)}', '${escapeHTML(item.title)}')" class="absolute bottom-2 right-2 w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 text-white text-xs flex items-center justify-center" title="放大檢視圖片">
+                  <i class="fa-solid fa-magnifying-glass-plus"></i>
                 </button>
-                ${isAdmin ? `
-                  <div class="flex items-center gap-2">
-                    <button onclick="openVideoModal('${item.id}', 'media')" class="text-xs text-sky-600 hover:text-sky-800 font-semibold" title="編輯">
-                      <i class="fa-solid fa-pen"></i>
-                    </button>
-                    <button onclick="deleteMediaItem('${item.id}')" class="text-xs text-rose-600 hover:text-rose-800 font-semibold" title="刪除">
-                      <i class="fa-solid fa-trash"></i>
-                    </button>
-                  </div>
-                ` : ''}
+              ` : `
+                <div class="flex flex-col items-center justify-center p-4 text-center space-y-2">
+                  <i class="fa-solid fa-file-pdf text-5xl text-rose-500"></i>
+                  <span class="px-3 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-semibold">PDF 講義 (點擊開啟與測驗)</span>
+                </div>
+              `}
+              <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[10px] font-bold ${item.type === 'image' ? 'bg-sky-600 text-white' : 'bg-rose-600 text-white'}">
+                ${item.type === 'image' ? '圖片' : 'PDF'}
+              </span>
+              <span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md bg-black/60 text-white text-[10px] font-semibold">
+                <i class="fa-solid fa-eye mr-0.5"></i>${viewsCount}
+              </span>
+            </div>
+            <div class="p-3.5 flex-1 flex flex-col justify-between gap-2">
+              <div onclick="openVideoPlayer('${item.id}', 'media')" class="cursor-pointer">
+                <h4 class="font-bold text-sm text-slate-900 line-clamp-1 hover:text-sky-600 transition">${escapeHTML(item.title)}</h4>
+                <p class="text-[11px] text-slate-500 mt-0.5 line-clamp-2">${escapeHTML(item.description || item.note || '')}</p>
+                <div class="text-[11px] text-emerald-700 font-semibold mt-1"><i class="fa-solid fa-circle-question mr-1"></i>${qCount} 題測驗</div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-1.5 pt-2 border-t border-slate-100">
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="event.stopPropagation(); toggleFavoriteItem('${item.id}')" class="px-2 py-1 rounded-lg border text-[11px] font-semibold transition ${isFav ? 'bg-rose-50 text-rose-600 border-rose-200' : 'bg-white text-slate-500 border-slate-200 hover:bg-rose-50 hover:text-rose-600'}" title="收藏">
+                    <i class="${isFav ? 'fa-solid' : 'fa-regular'} fa-heart"></i>
+                  </button>
+                  <button type="button" onclick="event.stopPropagation(); toggleWatchLaterItem('${item.id}')" class="px-2 py-1 rounded-lg border text-[11px] font-semibold transition ${isWatch ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-white text-slate-500 border-slate-200 hover:bg-amber-50 hover:text-amber-700'}" title="稍後觀看">
+                    <i class="${isWatch ? 'fa-solid' : 'fa-regular'} fa-clock"></i>
+                  </button>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <a href="${escapeHTML(item.url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-xs text-sky-600 hover:underline font-medium">
+                    原始連結
+                  </a>
+                  ${isAdmin ? `
+                    <button type="button" onclick="event.stopPropagation(); openVideoModal('${item.id}', 'media')" class="text-xs text-indigo-600 hover:text-indigo-800 font-semibold">編輯</button>
+                    <button type="button" onclick="event.stopPropagation(); confirmDeleteMedia('${item.id}')" class="text-xs text-rose-600 hover:text-rose-800 font-semibold">刪除</button>
+                  ` : ''}
+                </div>
               </div>
             </div>
           </div>
@@ -4351,6 +4495,7 @@
 
     function openMediaModal() {
       document.getElementById('media-input-title').value = '';
+      document.getElementById('media-input-type').value = 'image';
       document.getElementById('media-input-url').value = '';
       document.getElementById('media-input-note').value = '';
       document.getElementById('modal-media').classList.remove('hidden');
@@ -4358,7 +4503,6 @@
 
     function handleSaveMedia(e) {
       e.preventDefault();
-      if (!currentUser || currentUser.role !== 'admin') return;
       const title = document.getElementById('media-input-title').value.trim();
       const type = document.getElementById('media-input-type').value;
       const url = document.getElementById('media-input-url').value.trim();
@@ -4370,31 +4514,36 @@
         title,
         type,
         category: '未分類教材',
-        grades: [...ALL_GRADES],
         difficulty: '初級',
+        grades: [...ALL_GRADES],
         url,
         note,
         description: note,
         questions: [],
+        views: 0,
         createdAt: new Date().toISOString().split('T')[0]
       });
       saveDataToStorage();
       closeModal('modal-media');
       renderGallery();
-      if (!document.getElementById('view-admin').classList.contains('hidden')) renderAdminMediaItems();
-      showToast('已新增圖片 / PDF 教材！');
+      if (!document.getElementById('view-admin').classList.contains('hidden')) {
+        renderAdminMediaItems();
+      }
+      showToast('已新增教材項目！');
     }
 
     function deleteMediaItem(id) {
-      if (!currentUser || currentUser.role !== 'admin') return;
       appData.mediaItems = (appData.mediaItems || []).filter(m => m.id !== id);
       saveDataToStorage();
       renderGallery();
-      showToast('已刪除該教材', 'info');
+      if (!document.getElementById('view-admin').classList.contains('hidden')) {
+        renderAdminMediaItems();
+      }
+      showToast('已刪除教材項目', 'info');
     }
 
     function openLightbox(imgUrl, caption) {
-      document.getElementById('lightbox-title').textContent = caption || '';
+      document.getElementById('lightbox-title').textContent = caption || '圖片預覽';
       document.getElementById('lightbox-external-link').href = imgUrl;
       document.getElementById('lightbox-body').innerHTML = `<img src="${escapeHTML(imgUrl)}" alt="${escapeHTML(caption)}" class="max-h-[80vh] max-w-full rounded-xl shadow-2xl object-contain bg-slate-900" />`;
       document.getElementById('lightbox-caption').textContent = caption || '';
@@ -4402,7 +4551,7 @@
     }
 
     /**
-     * ==================== 分頁2: 試題作答中心 (Excel 上下傳 / 自動儲存 / 錯題重發) ====================
+     * ==================== 分頁2: Excel 試題作答中心 ====================
      */
     function getDraftKey() {
       return currentUser ? `${currentUser.role}_${currentUser.id || currentUser.username}` : 'guest';
@@ -4415,218 +4564,51 @@
       return appData.examDrafts[key];
     }
 
-    function getAuthorizedExamQuestions() {
-      const allQs = appData.examQuestions || [];
-      if (!currentUser || currentUser.role === 'admin') return allQs;
-      const perms = appData.studentQuestionPermissions || {};
-      const allowedIds = perms[currentUser.id];
-      if (!Array.isArray(allowedIds)) return allQs;
-      return allQs.filter(q => allowedIds.includes(q.id));
-    }
-
-    function renderExamView() {
-      const isAdmin = currentUser && currentUser.role === 'admin';
-      const adminCtrl = document.getElementById('exam-admin-controls');
-      if (adminCtrl) {
-        if (isAdmin) adminCtrl.classList.remove('hidden');
-        else adminCtrl.classList.add('hidden');
-      }
-
-      const draft = getCurrentExamDraft();
-      let questions = getAuthorizedExamQuestions();
-      const modeBadge = document.getElementById('exam-mode-badge');
-      const exitRetryBtn = document.getElementById('btn-exit-retry');
-
-      if (Array.isArray(examRetryModeIds)) {
-        questions = questions.filter(q => examRetryModeIds.includes(q.id));
-        modeBadge.textContent = `錯題重發模式 (${questions.length} 題)`;
-        exitRetryBtn.classList.remove('hidden');
-      } else {
-        modeBadge.textContent = `全部題目模式 (${questions.length} 題)`;
-        exitRetryBtn.classList.add('hidden');
-      }
-
-      const container = document.getElementById('exam-questions-container');
-      const submitBar = document.getElementById('exam-submit-bar');
-
-      if (questions.length === 0) {
-        submitBar.classList.add('hidden');
-        container.innerHTML = `<div class="bg-white p-10 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">目前沒有可作答的試題。${isAdmin ? '請點擊上方「下載 Excel 範例檔」並上傳試題。' : '請等待主帳號指派或上傳試題。'}</div>`;
-        return;
-      }
-
-      submitBar.classList.remove('hidden');
-
-      container.innerHTML = questions.map((q, idx) => {
-        const savedAns = draft.answers[q.id] ?? '';
-        const savedNote = draft.notes[q.id] ?? '';
-        const gradedDetail = lastExamGraded && lastExamGraded.detailsMap ? lastExamGraded.detailsMap[q.id] : null;
-        const borderClass = gradedDetail
-          ? (gradedDetail.isCorrect ? 'border-emerald-300 bg-emerald-50/20' : 'border-rose-300 bg-rose-50/20')
-          : 'border-slate-200 bg-white';
-
-        return `
-          <div class="rounded-2xl border ${borderClass} p-5 shadow-sm space-y-3">
-            <div class="flex flex-wrap items-start justify-between gap-2">
-              <div class="font-bold text-slate-900 text-sm sm:text-base flex items-start gap-2">
-                <span class="px-2 py-0.5 rounded bg-violet-600 text-white text-xs shrink-0 mt-0.5">Q${idx + 1}</span>
-                <span>${escapeHTML(q.question)}</span>
-              </div>
-              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${q.type === 'fill' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-800'}">
-                ${q.type === 'fill' ? '填充題' : '選擇題'}
-              </span>
-            </div>
-
-            ${q.type === 'fill' ? `
-              <div>
-                <input type="text" value="${escapeHTML(savedAns)}" oninput="saveExamDraftAnswer('${q.id}', this.value)"
-                  placeholder="請輸入填充題答案..." class="w-full sm:max-w-md px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-violet-500" />
-              </div>
-            ` : `
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                ${(q.options || []).map((opt, optIdx) => {
-                  const optLabel = String.fromCharCode(65 + optIdx);
-                  const isChecked = String(savedAns) === optLabel || String(savedAns) === opt;
-                  return `
-                    <label class="flex items-center gap-2.5 p-3 rounded-xl border ${isChecked ? 'border-violet-500 bg-violet-50' : 'border-slate-200 bg-slate-50 hover:border-violet-300'} cursor-pointer transition text-sm">
-                      <input type="radio" name="exam_q_${q.id}" value="${optLabel}" ${isChecked ? 'checked' : ''} onchange="saveExamDraftAnswer('${q.id}', '${optLabel}')" class="text-violet-600 focus:ring-violet-500" />
-                      <span class="font-bold text-violet-700">${optLabel}.</span>
-                      <span class="text-slate-800">${escapeHTML(opt)}</span>
-                    </label>
-                  `;
-                }).join('')}
-              </div>
-            `}
-
-            <div class="pt-2 border-t border-slate-100">
-              <label class="block text-[11px] font-semibold text-slate-500 mb-1"><i class="fa-regular fa-note-sticky mr-1"></i>我的解題筆記備忘（自動儲存）</label>
-              <input type="text" value="${escapeHTML(savedNote)}" oninput="saveExamDraftNote('${q.id}', this.value)"
-                placeholder="記錄解題想法、公式或容易混淆的地方..." class="w-full px-3 py-1.5 bg-amber-50/40 border border-amber-200/70 rounded-lg text-xs text-slate-700" />
-            </div>
-
-            ${gradedDetail ? `
-              <div class="p-3 rounded-xl text-xs ${gradedDetail.isCorrect ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900'} flex flex-col gap-1">
-                <div class="font-bold">${gradedDetail.isCorrect ? '✔ 答對了！' : `✘ 答錯了 — 正確答案：${escapeHTML(q.answer)}`}</div>
-                ${q.explanation ? `<div>解析：${escapeHTML(q.explanation)}</div>` : ''}
-              </div>
-            ` : ''}
-          </div>
-        `;
-      }).join('');
-    }
-
-    function saveExamDraftAnswer(qId, value) {
-      const draft = getCurrentExamDraft();
-      draft.answers[qId] = value;
-      saveDataToStorage();
-      const statusEl = document.getElementById('exam-autosave-status');
-      if (statusEl) statusEl.textContent = `已自動儲存 (${new Date().toLocaleTimeString()})`;
-    }
-
-    function saveExamDraftNote(qId, note) {
-      const draft = getCurrentExamDraft();
-      draft.notes[qId] = note;
-      saveDataToStorage();
-    }
-
-    function clearCurrentExamDraft() {
-      const draft = getCurrentExamDraft();
-      draft.answers = {};
-      lastExamGraded = null;
-      document.getElementById('exam-result-banner').classList.add('hidden');
-      document.getElementById('btn-retry-wrong-top').classList.add('hidden');
-      saveDataToStorage();
-      renderExamView();
-      showToast('已清除作答紀錄（筆記已保留）', 'info');
-    }
-
-    function submitExam() {
-      const draft = getCurrentExamDraft();
-      let questions = getAuthorizedExamQuestions();
-      if (Array.isArray(examRetryModeIds)) {
-        questions = questions.filter(q => examRetryModeIds.includes(q.id));
-      }
-      if (questions.length === 0) return;
-
-      let correctCount = 0;
-      const wrongIds = [];
-      const detailsMap = {};
-
-      questions.forEach(q => {
-        const userAns = String(draft.answers[q.id] ?? '').trim();
-        const correctAns = String(q.answer ?? '').trim();
-        let isCorrect = false;
-        if (q.type === 'fill') {
-          isCorrect = userAns.toLowerCase() === correctAns.toLowerCase() && userAns !== '';
-        } else {
-          const optIdx = ['A', 'B', 'C', 'D'].indexOf(correctAns.toUpperCase());
-          const optText = optIdx >= 0 && q.options ? String(q.options[optIdx] || '').trim() : '';
-          isCorrect = userAns !== '' && (userAns.toUpperCase() === correctAns.toUpperCase() || userAns.toLowerCase() === optText.toLowerCase());
+    function getVisibleExamQuestions() {
+      let list = appData.examQuestions || [];
+      if (currentUser && currentUser.role === 'student') {
+        const permIds = appData.studentQuestionPermissions && appData.studentQuestionPermissions[currentUser.id];
+        if (Array.isArray(permIds)) {
+          list = list.filter(q => permIds.includes(q.id));
         }
-        if (isCorrect) correctCount++;
-        else wrongIds.push(q.id);
-        detailsMap[q.id] = { isCorrect, userAns };
-      });
-
-      const score = Math.round((correctCount / questions.length) * 100);
-      lastExamGraded = { score, correctCount, total: questions.length, wrongIds, detailsMap };
-
-      const banner = document.getElementById('exam-result-banner');
-      banner.classList.remove('hidden');
-      banner.className = `p-5 rounded-2xl border ${score >= 60 ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'} flex flex-wrap items-center justify-between gap-4`;
-      banner.innerHTML = `
-        <div>
-          <div class="text-xs font-bold uppercase tracking-wider">本次試題自動計分結果</div>
-          <div class="text-3xl font-extrabold mt-0.5">${score} 分 <span class="text-sm font-medium">(答對 ${correctCount} / ${questions.length} 題)</span></div>
-        </div>
-        ${wrongIds.length > 0 ? `
-          <button onclick="startRetryWrongQuestions()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold shadow-sm transition">
-            <i class="fa-solid fa-rotate-right mr-1"></i>重發 ${wrongIds.length} 題錯題
-          </button>
-        ` : `<div class="text-sm font-bold text-emerald-700"><i class="fa-solid fa-trophy mr-1"></i>恭喜全部答對！</div>`}
-      `;
-
-      const retryTopBtn = document.getElementById('btn-retry-wrong-top');
-      if (wrongIds.length > 0) retryTopBtn.classList.remove('hidden');
-      else retryTopBtn.classList.add('hidden');
-
-      renderExamView();
-      showToast(`交卷完成！得分：${score} 分`);
-    }
-
-    function startRetryWrongQuestions() {
-      if (!lastExamGraded || !lastExamGraded.wrongIds.length) return;
-      examRetryModeIds = [...lastExamGraded.wrongIds];
-      const draft = getCurrentExamDraft();
-      examRetryModeIds.forEach(id => { delete draft.answers[id]; });
-      lastExamGraded = null;
-      document.getElementById('exam-result-banner').classList.add('hidden');
-      document.getElementById('btn-retry-wrong-top').classList.add('hidden');
-      saveDataToStorage();
-      renderExamView();
-      showToast('已進入錯題重發模式，請重新作答！', 'info');
-    }
-
-    function exitRetryWrongQuestions() {
-      examRetryModeIds = null;
-      lastExamGraded = null;
-      document.getElementById('exam-result-banner').classList.add('hidden');
-      renderExamView();
+      }
+      if (Array.isArray(examRetryModeIds)) {
+        list = list.filter(q => examRetryModeIds.includes(q.id));
+      }
+      return list;
     }
 
     function downloadExamExcelDemo() {
       if (typeof XLSX === 'undefined') {
-        showToast('Excel 函式庫尚未載入完成', 'error');
+        showToast('Excel 元件尚未載入完成，請稍後再試', 'error');
         return;
       }
       const demoRows = [
-        { 題型: 'choice', 題目: '太陽系中體積最大的行星是哪一顆？', 選項A: '地球', 選項B: '木星', 選項C: '火星', 選項D: '金星', 正確答案: 'B', 解析: '木星是太陽系最大的氣態巨行星。' },
-        { 題型: 'fill', 題目: '三角形的三個內角和為 ____ 度。', 選項A: '', 選項B: '', 選項C: '', 選項D: '', 正確答案: '180', 解析: '任意平面三角形內角和皆為 180 度。' }
+        {
+          '題型': 'choice',
+          '題目': '1 + 1 等於多少？',
+          '選項A': '1',
+          '選項B': '2',
+          '選項C': '3',
+          '選項D': '4',
+          '正確答案': 'B',
+          '解析': '基本加法運算：1+1=2。'
+        },
+        {
+          '題型': 'fill',
+          '題目': '台灣（或香港）的英文拼法之一：Hong _____',
+          '選項A': '',
+          '選項B': '',
+          '選項C': '',
+          '選項D': '',
+          '正確答案': 'Kong',
+          '解析': '香港英文名稱為 Hong Kong。'
+        }
       ];
       const ws = XLSX.utils.json_to_sheet(demoRows);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, '試題範本');
-      XLSX.writeFile(wb, 'EduStream_試題範例.xlsx');
+      XLSX.writeFile(wb, 'EduStream_試題範例檔_DEMO.xlsx');
       showToast('已下載 Excel 範例檔');
     }
 
@@ -4634,7 +4616,7 @@
       const file = event.target.files[0];
       if (!file) return;
       if (typeof XLSX === 'undefined') {
-        showToast('Excel 函式庫尚未載入', 'error');
+        showToast('Excel 解析元件尚未載入', 'error');
         return;
       }
       const reader = new FileReader();
@@ -4646,22 +4628,21 @@
           const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
 
           if (!appData.examQuestions) appData.examQuestions = [];
-          const existingSet = new Set(appData.examQuestions.map(q => q.question.trim().toLowerCase()));
+          const existingTexts = new Set(appData.examQuestions.map(q => q.text.trim().toLowerCase()));
           let added = 0;
           let skipped = 0;
 
           rows.forEach((row, idx) => {
-            const qText = String(row['題目'] || row['question'] || '').trim();
-            if (!qText) return;
-            const norm = qText.toLowerCase();
-            if (existingSet.has(norm)) {
+            const rawText = String(row['題目'] || row['Question'] || '').trim();
+            if (!rawText) return;
+            const norm = rawText.toLowerCase();
+            if (existingTexts.has(norm)) {
               skipped++;
               return;
             }
-            existingSet.add(norm);
-
-            const rawType = String(row['題型'] || row['type'] || 'choice').trim().toLowerCase();
-            const isFill = rawType === 'fill' || rawType === '填充' || rawType === '填充題';
+            existingTexts.add(norm);
+            const rawType = String(row['題型'] || row['Type'] || 'choice').trim().toLowerCase();
+            const isFill = rawType === 'fill' || rawType.includes('填');
             const options = isFill ? [] : [
               String(row['選項A'] || '').trim(),
               String(row['選項B'] || '').trim(),
@@ -4672,82 +4653,274 @@
             appData.examQuestions.push({
               id: `exq_${Date.now()}_${idx}`,
               type: isFill ? 'fill' : 'choice',
-              question: qText,
+              text: rawText,
               options,
-              answer: String(row['正確答案'] || row['answer'] || '').trim(),
-              explanation: String(row['解析'] || row['explanation'] || '').trim()
+              answer: String(row['正確答案'] || row['Answer'] || '').trim(),
+              explanation: String(row['解析'] || row['Explanation'] || '').trim()
             });
             added++;
           });
 
           saveDataToStorage();
           renderExamView();
-          showToast(`匯入完成：新增 ${added} 題，自動過濾重複 ${skipped} 題`, 'success');
+          showToast(`匯入完成！新增 ${added} 題，自動過濾重複 ${skipped} 題`);
         } catch (err) {
-          console.error(err);
-          showToast('讀取 Excel 失敗，請確認格式與範例檔一致', 'error');
+          showToast('讀取 Excel 檔案失敗，請確認格式符合範例', 'error');
         }
         event.target.value = '';
       };
       reader.readAsArrayBuffer(file);
     }
 
-    /**
-     * ==================== 後台系統設定: 更改主帳號密碼 & 子帳號試題權限 ====================
-     */
-    function renderAdminSettings() {
-      const sel = document.getElementById('perm-student-select');
-      sel.innerHTML = appData.students.map(s => `<option value="${s.id}">${escapeHTML(s.name)} (${escapeHTML(s.username)})</option>`).join('');
-      renderPermissionCheckboxes();
+    function saveExamDraftAnswer(qId, value) {
+      const draft = getCurrentExamDraft();
+      draft.answers[qId] = value;
+      saveDataToStorage();
+      document.getElementById('exam-autosave-status').textContent = `已自動儲存作答 (${new Date().toLocaleTimeString()})`;
     }
 
+    function saveExamDraftNote(qId, value) {
+      const draft = getCurrentExamDraft();
+      draft.notes[qId] = value;
+      saveDataToStorage();
+      document.getElementById('exam-autosave-status').textContent = `已自動儲存筆記 (${new Date().toLocaleTimeString()})`;
+    }
+
+    function renderExamView() {
+      const adminControls = document.getElementById('exam-admin-controls');
+      if (currentUser && currentUser.role === 'admin') {
+        adminControls.classList.remove('hidden');
+      } else {
+        adminControls.classList.add('hidden');
+      }
+
+      const modeBadge = document.getElementById('exam-mode-badge');
+      const exitRetryBtn = document.getElementById('btn-exit-retry');
+      if (Array.isArray(examRetryModeIds)) {
+        modeBadge.textContent = `錯題重發模式 (${examRetryModeIds.length} 題)`;
+        modeBadge.className = 'px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 font-bold border border-rose-200';
+        exitRetryBtn.classList.remove('hidden');
+      } else {
+        modeBadge.textContent = '全部題目模式';
+        modeBadge.className = 'px-2.5 py-1 rounded-full bg-white text-violet-700 font-bold border border-violet-200';
+        exitRetryBtn.classList.add('hidden');
+      }
+
+      const questions = getVisibleExamQuestions();
+      const draft = getCurrentExamDraft();
+      const container = document.getElementById('exam-questions-container');
+      const submitBar = document.getElementById('exam-submit-bar');
+
+      if (questions.length === 0) {
+        submitBar.classList.add('hidden');
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl p-12 text-center border border-slate-200 space-y-2">
+            <i class="fa-solid fa-file-excel text-4xl text-slate-300"></i>
+            <p class="text-sm font-bold text-slate-700">目前沒有可供作答的試題</p>
+            <p class="text-xs text-slate-500">請主控帳號下載範例並上傳 Excel 匯入試題。</p>
+          </div>
+        `;
+        return;
+      }
+
+      submitBar.classList.remove('hidden');
+      container.innerHTML = questions.map((q, idx) => {
+        const userAns = draft.answers[q.id] || '';
+        const userNote = draft.notes[q.id] || '';
+        const gradedItem = lastExamGraded && lastExamGraded.map ? lastExamGraded.map[q.id] : null;
+        const letters = ['A', 'B', 'C', 'D'];
+
+        return `
+          <div class="bg-white rounded-2xl border ${gradedItem ? (gradedItem.isCorrect ? 'border-emerald-300 bg-emerald-50/20' : 'border-rose-300 bg-rose-50/20') : 'border-slate-200'} p-5 shadow-sm space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="font-bold text-sm text-slate-900">
+                <span class="inline-block px-2 py-0.5 rounded bg-violet-600 text-white text-xs mr-1.5">Q${idx + 1}</span>
+                <span class="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px] mr-1.5">${q.type === 'fill' ? '填充題' : '選擇題'}</span>
+                ${escapeHTML(q.text)}
+              </div>
+              ${gradedItem ? `
+                <span class="shrink-0 px-2.5 py-0.5 rounded-full text-xs font-bold ${gradedItem.isCorrect ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
+                  ${gradedItem.isCorrect ? '✔ 答對' : '✘ 答錯'}
+                </span>
+              ` : ''}
+            </div>
+
+            ${q.type === 'fill' ? `
+              <input type="text" value="${escapeHTML(userAns)}" oninput="saveExamDraftAnswer('${q.id}', this.value)" placeholder="請在此輸入填充答案..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-violet-500" />
+            ` : `
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${(q.options || []).map((opt, oIdx) => {
+                  const letter = letters[oIdx] || String(oIdx + 1);
+                  const checked = userAns === letter || userAns === opt;
+                  return `
+                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl border ${checked ? 'border-violet-500 bg-violet-50' : 'border-slate-200 bg-slate-50'} hover:border-violet-400 cursor-pointer text-sm transition">
+                      <input type="radio" name="exam_q_${q.id}" value="${letter}" ${checked ? 'checked' : ''} onchange="saveExamDraftAnswer('${q.id}', '${letter}')" class="text-violet-600 focus:ring-violet-500" />
+                      <span class="font-bold text-violet-700">${letter}.</span>
+                      <span class="text-slate-700">${escapeHTML(opt)}</span>
+                    </label>
+                  `;
+                }).join('')}
+              </div>
+            `}
+
+            ${gradedItem && !gradedItem.isCorrect ? `
+              <div class="text-xs text-rose-700 font-semibold">標準答案：${escapeHTML(q.answer)} ${q.explanation ? `｜解析：${escapeHTML(q.explanation)}` : ''}</div>
+            ` : ''}
+
+            <div class="pt-2 border-t border-slate-100">
+              <label class="block text-[11px] font-semibold text-slate-500 mb-1"><i class="fa-solid fa-note-sticky text-amber-500 mr-1"></i>個人筆記備忘（自動儲存）</label>
+              <input type="text" value="${escapeHTML(userNote)}" oninput="saveExamDraftNote('${q.id}', this.value)" placeholder="記下解題思路、重點或疑問..." class="w-full px-3 py-1.5 bg-amber-50/40 border border-amber-200/70 rounded-lg text-xs text-slate-700" />
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function submitExam() {
+      const questions = getVisibleExamQuestions();
+      if (!questions.length) return;
+      const draft = getCurrentExamDraft();
+      let correct = 0;
+      const wrongIds = [];
+      const resultMap = {};
+
+      questions.forEach(q => {
+        const userAns = String(draft.answers[q.id] || '').trim().toLowerCase();
+        const stdAns = String(q.answer || '').trim().toLowerCase();
+        let isCorrect = false;
+        if (q.type === 'fill') {
+          isCorrect = userAns !== '' && userAns === stdAns;
+        } else {
+          const letters = ['a', 'b', 'c', 'd'];
+          const optIdx = letters.indexOf(stdAns);
+          const stdOptText = (optIdx >= 0 && q.options && q.options[optIdx]) ? q.options[optIdx].trim().toLowerCase() : '';
+          isCorrect = userAns !== '' && (userAns === stdAns || (stdOptText && userAns === stdOptText));
+        }
+        if (isCorrect) correct++;
+        else wrongIds.push(q.id);
+        resultMap[q.id] = { isCorrect };
+      });
+
+      const score = Math.round((correct / questions.length) * 100);
+      lastExamGraded = { score, correct, total: questions.length, wrongIds, map: resultMap };
+
+      const banner = document.getElementById('exam-result-banner');
+      banner.classList.remove('hidden');
+      banner.innerHTML = `
+        <div class="p-5 rounded-2xl border ${score >= 60 ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'} flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider">本次試題自動計分結果</div>
+            <div class="text-3xl font-extrabold mt-0.5">${score} 分 <span class="text-sm font-medium">（答對 ${correct} / ${questions.length} 題）</span></div>
+          </div>
+          ${wrongIds.length > 0 ? `
+            <button onclick="startRetryWrongQuestions()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold shadow-sm">
+              <i class="fa-solid fa-rotate-right mr-1"></i>一鍵重發錯題 (${wrongIds.length} 題)
+            </button>
+          ` : `<span class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">全部答對，太棒了！</span>`}
+        </div>
+      `;
+
+      const retryTop = document.getElementById('btn-retry-wrong-top');
+      if (wrongIds.length > 0) retryTop.classList.remove('hidden');
+      else retryTop.classList.add('hidden');
+
+      renderExamView();
+      showToast(`計分完成！本次得分 ${score} 分`);
+    }
+
+    function startRetryWrongQuestions() {
+      if (!lastExamGraded || !lastExamGraded.wrongIds.length) {
+        showToast('目前沒有錯題需要重發', 'info');
+        return;
+      }
+      examRetryModeIds = [...lastExamGraded.wrongIds];
+      const draft = getCurrentExamDraft();
+      examRetryModeIds.forEach(id => { delete draft.answers[id]; });
+      lastExamGraded = null;
+      saveDataToStorage();
+      document.getElementById('exam-result-banner').classList.add('hidden');
+      document.getElementById('btn-retry-wrong-top').classList.add('hidden');
+      renderExamView();
+      showToast('已進入錯題重發模式，請重新作答');
+    }
+
+    function exitRetryWrongQuestions() {
+      examRetryModeIds = null;
+      lastExamGraded = null;
+      document.getElementById('exam-result-banner').classList.add('hidden');
+      renderExamView();
+    }
+
+    function clearCurrentExamDraft() {
+      const draft = getCurrentExamDraft();
+      draft.answers = {};
+      lastExamGraded = null;
+      saveDataToStorage();
+      document.getElementById('exam-result-banner').classList.add('hidden');
+      renderExamView();
+      showToast('已清除本次作答（筆記已保留）', 'info');
+    }
+
+    /**
+     * ==================== 後台分頁4: 更改主帳號密碼 & 子帳號試題權限 ====================
+     */
     function handleChangeAdminPassword(e) {
       e.preventDefault();
-      const p1 = document.getElementById('admin-new-password').value.trim();
-      const p2 = document.getElementById('admin-confirm-password').value.trim();
-      if (p1 !== p2) {
+      const newPw = document.getElementById('admin-new-password').value.trim();
+      const confirmPw = document.getElementById('admin-confirm-password').value.trim();
+      if (newPw !== confirmPw) {
         showToast('兩次輸入的密碼不一致', 'error');
         return;
       }
-      appData.admin.password = p1;
+      appData.admin.password = newPw;
       saveDataToStorage();
       document.getElementById('admin-new-password').value = '';
       document.getElementById('admin-confirm-password').value = '';
       showToast('主控制帳號密碼已更新！');
     }
 
+    function renderAdminSettings() {
+      const sel = document.getElementById('perm-student-select');
+      if (!appData.students.length) {
+        sel.innerHTML = `<option value="">尚無子帳號</option>`;
+        document.getElementById('perm-questions-list').innerHTML = `<p class="text-xs text-slate-500">請先在「子帳號管理」新增學生帳號。</p>`;
+        return;
+      }
+      sel.innerHTML = appData.students.map(s => `<option value="${s.id}">${escapeHTML(s.name)} (${escapeHTML(s.username)})</option>`).join('');
+      renderPermissionCheckboxes();
+    }
+
     function renderPermissionCheckboxes() {
       const stuId = document.getElementById('perm-student-select').value;
       const container = document.getElementById('perm-questions-list');
-      const allQs = appData.examQuestions || [];
-      if (!stuId || allQs.length === 0) {
-        container.innerHTML = `<div class="text-xs text-slate-500 text-center py-4">目前尚未有試題或子帳號。</div>`;
+      const questions = appData.examQuestions || [];
+      if (!questions.length) {
+        container.innerHTML = `<p class="text-xs text-slate-500">「試題作答」目前尚無匯入任何題目。</p>`;
         return;
       }
-      const allowed = (appData.studentQuestionPermissions && appData.studentQuestionPermissions[stuId]) || null;
-      container.innerHTML = allQs.map((q, idx) => {
-        const checked = allowed === null ? true : allowed.includes(q.id);
+      const savedPerm = (appData.studentQuestionPermissions && appData.studentQuestionPermissions[stuId]) || null;
+      container.innerHTML = questions.map((q, idx) => {
+        const checked = !Array.isArray(savedPerm) || savedPerm.includes(q.id);
         return `
-          <label class="flex items-start gap-2.5 p-2 rounded-lg bg-white border border-slate-200 cursor-pointer hover:bg-indigo-50/50 text-xs">
-            <input type="checkbox" name="perm_q_cb" value="${q.id}" ${checked ? 'checked' : ''} class="mt-0.5 rounded text-indigo-600" />
-            <span class="font-medium text-slate-800">Q${idx + 1}. ${escapeHTML(q.question)}</span>
+          <label class="flex items-start gap-2.5 p-2 rounded-lg bg-white border border-slate-200 hover:border-indigo-300 cursor-pointer text-xs">
+            <input type="checkbox" class="perm-q-cb mt-0.5 rounded text-indigo-600" value="${q.id}" ${checked ? 'checked' : ''} />
+            <span class="text-slate-800"><b>Q${idx + 1}.</b> ${escapeHTML(q.text)}</span>
           </label>
         `;
       }).join('');
     }
 
     function toggleAllPermCheckboxes(state) {
-      document.querySelectorAll('input[name="perm_q_cb"]').forEach(cb => cb.checked = state);
+      document.querySelectorAll('.perm-q-cb').forEach(cb => cb.checked = state);
     }
 
     function saveStudentQuestionPermissions() {
       const stuId = document.getElementById('perm-student-select').value;
       if (!stuId) return;
-      const checkedIds = Array.from(document.querySelectorAll('input[name="perm_q_cb"]:checked')).map(cb => cb.value);
       if (!appData.studentQuestionPermissions) appData.studentQuestionPermissions = {};
-      appData.studentQuestionPermissions[stuId] = checkedIds;
+      appData.studentQuestionPermissions[stuId] = Array.from(document.querySelectorAll('.perm-q-cb:checked')).map(cb => cb.value);
       saveDataToStorage();
-      showToast('已儲存此子帳號的可見試題權限！');
+      showToast('已儲存此子帳號的試題查看權限！');
     }
   </script>
 </body>
